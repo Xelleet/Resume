@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Оценка качества резюме</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 30px auto;
+      padding: 0 20px;
+      background-color: #f9f9f9;
+    }
+    h1, h2 {
+      color: #2c3e50;
+    }
+    form, .examples, .result {
+      background: white;
+      padding: 20px;
+      margin-bottom: 25px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    input, button {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      margin-bottom: 10px;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #3498db;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background-color: #2980b9;
+    }
+    pre {
+      background: #eee;
+      padding: 10px;
+      border-radius: 4px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+    .error {
+      color: red;
+    }
+    .success {
+      color: green;
+    }
+  </style>
+</head>
+<body>
+
+<h1>API оценки качества резюме</h1>
+
+<form id="singleForm">
+  <h2>Оценить одно резюме</h2>
+  <label>Длина (слов): <input type="number" id="length" value="280" min="0"></label>
+  <label>Глаголы действия (%): <input type="number" id="action_verbs" value="20" min="0" max="100" step="0.1"></label>
+  <label>Есть метрики? (1/0): <input type="number" id="has_metrics" value="1" min="0" max="1"></label>
+  <label>Ошибок на 100 слов: <input type="number" id="errors_per_100" value="1.2" min="0" step="0.1"></label>
+  <label>Структурировано? (1/0): <input type="number" id="structured" value="1" min="0" max="1"></label>
+  <button type="submit">Отправить</button>
+</form>
+
+<form id="batchForm">
+  <h2>Оценить несколько резюме (JSON)</h2>
+  <label>Введите массив резюме в формате JSON:</label>
+  <textarea id="batchInput" rows="6" placeholder='[{"length":280,"action_verbs":20,"has_metrics":1,"errors_per_100":1.2,"structured":1}]'></textarea>
+  <button type="submit">Отправить пакет</button>
+</form>
+
+<div class="examples">
+  <h2>Примеры</h2>
+  <button id="loadExamples">Загрузить примеры</button>
+  <pre id="examplesOutput" style="display:none;"></pre>
+</div>
+
+<div class="result">
+  <h2>Результат</h2>
+  <pre id="resultOutput"></pre>
+</div>
+
+<script>
+  const API_BASE = 'http://localhost:8000'; // Измените при необходимости
+
+  document.getElementById('singleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = {
+      length: parseFloat(document.getElementById('length').value),
+      action_verbs: parseFloat(document.getElementById('action_verbs').value),
+      has_metrics: parseFloat(document.getElementById('has_metrics').value),
+      errors_per_100: parseFloat(document.getElementById('errors_per_100').value),
+      structured: parseFloat(document.getElementById('structured').value)
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/predict/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      document.getElementById('resultOutput').textContent = JSON.stringify(result, null, 2);
+      document.getElementById('resultOutput').className = res.ok ? 'success' : 'error';
+    } catch (err) {
+      document.getElementById('resultOutput').textContent = 'Ошибка: ' + err.message;
+      document.getElementById('resultOutput').className = 'error';
+    }
+  });
+
+  document.getElementById('batchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    let batchData;
+    try {
+      batchData = JSON.parse(document.getElementById('batchInput').value);
+    } catch (err) {
+      document.getElementById('resultOutput').textContent = 'Неверный JSON: ' + err.message;
+      document.getElementById('resultOutput').className = 'error';
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/predict/batch/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resumes: batchData })
+      });
+      const result = await res.json();
+      document.getElementById('resultOutput').textContent = JSON.stringify(result, null, 2);
+      document.getElementById('resultOutput').className = res.ok ? 'success' : 'error';
+    } catch (err) {
+      document.getElementById('resultOutput').textContent = 'Ошибка: ' + err.message;
+      document.getElementById('resultOutput').className = 'error';
+    }
+  });
+
+  document.getElementById('loadExamples').addEventListener('click', async () => {
+    try {
+      const res = await fetch(`${API_BASE}/examples/`);
+      const examples = await res.json();
+      document.getElementById('examplesOutput').textContent = JSON.stringify(examples, null, 2);
+      document.getElementById('examplesOutput').style.display = 'block';
+    } catch (err) {
+      alert('Не удалось загрузить примеры: ' + err.message);
+    }
+  });
+</script>
+
+</body>
+</html>
